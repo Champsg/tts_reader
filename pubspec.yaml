@@ -1,0 +1,30 @@
+﻿name: tts_reader
+description: "Speechify-style English text-to-speech reader with server-hosted Kokoro-82M."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_inappwebview: ^6.1.5
+  http: ^1.6.0
+  just_audio: ^0.10.6
+  path_provider: ^2.1.6
+  provider: ^6.1.5+1
+  scrollable_positioned_list: ^0.3.8
+  shared_preferences: ^2.5.5
+  wakelock_plus: ^1.7.0
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/userscripts/
