@@ -53,7 +53,7 @@ class TtsReaderApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'WTR Voice Reader',
+      title: 'Wtr Read',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

@@ -34,6 +34,17 @@ class SessionStore {
   static const _kWord = 'reader.saved_word_index';
   static const _kSpeed = 'reader.saved_speed';
   static const _kSavedAt = 'reader.saved_at';
+  static const _kShowEstimatedReadTime = 'settings.show_estimated_read_time';
+  static const _kShowBrowserBar = 'settings.show_browser_bar';
+
+  bool get showEstimatedReadTime => _prefs.getBool(_kShowEstimatedReadTime) ?? true;
+  bool get showBrowserBar => _prefs.getBool(_kShowBrowserBar) ?? true;
+
+  Future<void> setShowEstimatedReadTime(bool value) =>
+      _prefs.setBool(_kShowEstimatedReadTime, value);
+
+  Future<void> setShowBrowserBar(bool value) =>
+      _prefs.setBool(_kShowBrowserBar, value);
 
   Future<void> save({
     required String text,

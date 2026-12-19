@@ -117,6 +117,32 @@ class ApiClient {
     await _client.delete(uri, headers: _headers);
   }
 
+  Future<Map<String, dynamic>> restartServer({String? overrideBaseUrl}) async {
+    final target = overrideBaseUrl ?? baseUrl;
+    final response = await _client
+        .post(Uri.parse('$target/server/restart'), headers: _headers)
+        .timeout(const Duration(seconds: 5));
+    return Map<String, dynamic>.from(_decode(response) as Map);
+  }
+
+  Future<bool> waitForHealth({
+    String? overrideBaseUrl,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final target = overrideBaseUrl ?? baseUrl;
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      try {
+        final response = await _client
+            .get(Uri.parse('$target/health'), headers: _headers)
+            .timeout(const Duration(seconds: 2));
+        if (response.statusCode == 200) return true;
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return false;
+  }
+
   Future<http.Response> _requestWithRetry(
     Future<http.Response> Function() send, {
     int attempts = 3,

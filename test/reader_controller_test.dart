@@ -479,4 +479,28 @@ void main() {
     controller.dispose();
     await ws.close();
   });
+
+  test('persists showEstimatedReadTime and showBrowserBar settings', () async {
+    final api = FakeApiClient(chunkCount: 1);
+    final ws = FakeWebSocketService();
+    final audio = FakeAudioService();
+    final controller = await makeController(api, ws, audio);
+
+    expect(controller.showEstimatedReadTime, isTrue);
+    expect(controller.showBrowserBar, isTrue);
+
+    await controller.setShowEstimatedReadTime(false);
+    await controller.setShowBrowserBar(false);
+    expect(controller.showEstimatedReadTime, isFalse);
+    expect(controller.showBrowserBar, isFalse);
+
+    controller.dispose();
+
+    final reloaded = await makeController(api, ws, FakeAudioService());
+    expect(reloaded.showEstimatedReadTime, isFalse);
+    expect(reloaded.showBrowserBar, isFalse);
+
+    reloaded.dispose();
+    await ws.close();
+  });
 }

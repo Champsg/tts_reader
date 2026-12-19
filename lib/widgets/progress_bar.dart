@@ -12,6 +12,9 @@ class ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!controller.showEstimatedReadTime) {
+      return const SizedBox.shrink();
+    }
     final totalSeconds = controller.totalDurationSeconds;
     final currentSeconds = controller.currentPositionSeconds;
     final fraction = totalSeconds > 0

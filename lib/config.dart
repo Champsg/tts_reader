@@ -19,7 +19,7 @@ class AppConfig {
   static const int chunkPageSize = 200;
   static const int prefetchCount = 4;
 
-  static void setBaseUrl(String url) {
+  static String normalizeBaseUrl(String url) {
     var formatted = url.trim();
     if (formatted.endsWith('/')) {
       formatted = formatted.substring(0, formatted.length - 1);
@@ -27,7 +27,11 @@ class AppConfig {
     if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
       formatted = 'http://$formatted';
     }
-    apiBaseUrl = formatted;
+    return formatted;
+  }
+
+  static void setBaseUrl(String url) {
+    apiBaseUrl = normalizeBaseUrl(url);
   }
 
   static Uri websocketUri(String sessionId) {

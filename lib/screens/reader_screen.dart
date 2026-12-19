@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../controllers/reader_controller.dart';
+import '../utils/playback_math.dart';
 import '../widgets/playback_controls.dart';
 import '../widgets/progress_bar.dart';
 import '../widgets/reader_text.dart';
@@ -106,7 +107,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Text('TTS Reader'),
+                const Text('Wtr Read'),
               ],
             ),
             actions: [
@@ -122,8 +123,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                 const SizedBox(width: 4),
               ],
               IconButton(
-                icon: const Icon(Icons.dns_rounded, color: Color(0xFF818CF8), size: 20),
-                tooltip: 'Server IP / Settings',
+                icon: const Icon(Icons.settings_rounded, color: Color(0xFF818CF8), size: 20),
+                tooltip: 'Settings',
                 onPressed: () => showServerSettingsDialog(context),
               ),
               const SizedBox(width: 12),
@@ -322,18 +323,26 @@ class _InputViewState extends State<_InputView> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            _InfoStatBadge(
-                              icon: Icons.text_fields_rounded,
-                              label: '$_words words',
-                            ),
-                            const SizedBox(width: 8),
-                            _InfoStatBadge(
-                              icon: Icons.tag_rounded,
-                              label: '$_chars chars',
-                            ),
-                          ],
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              _InfoStatBadge(
+                                icon: Icons.text_fields_rounded,
+                                label: '$_words words',
+                              ),
+                              _InfoStatBadge(
+                                icon: Icons.tag_rounded,
+                                label: '$_chars chars',
+                              ),
+                              if (widget.controller.showEstimatedReadTime)
+                                _InfoStatBadge(
+                                  icon: Icons.schedule_rounded,
+                                  label: '~${formatClock(estimateDocumentSeconds(_words, widget.controller.speed))}',
+                                ),
+                            ],
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Clear text',
@@ -524,8 +533,10 @@ class _ReaderView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ProgressBar(controller: controller),
-              const SizedBox(height: 2),
+              if (controller.showEstimatedReadTime) ...[
+                ProgressBar(controller: controller),
+                const SizedBox(height: 2),
+              ],
               PlaybackControls(controller: controller),
             ],
           ),

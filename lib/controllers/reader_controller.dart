@@ -69,9 +69,23 @@ class ReaderController extends ChangeNotifier {
   final ValueNotifier<int> currentWordIndex = ValueNotifier<int>(-1);
   int currentParagraphIndex = -1;
   String? pendingInAppText;
+  bool showEstimatedReadTime = true;
+  bool showBrowserBar = true;
 
   void setInAppCopiedText(String text) {
     pendingInAppText = text;
+    notifyListeners();
+  }
+
+  Future<void> setShowEstimatedReadTime(bool value) async {
+    showEstimatedReadTime = value;
+    await _store.setShowEstimatedReadTime(value);
+    notifyListeners();
+  }
+
+  Future<void> setShowBrowserBar(bool value) async {
+    showBrowserBar = value;
+    await _store.setShowBrowserBar(value);
     notifyListeners();
   }
 
@@ -90,6 +104,31 @@ class ReaderController extends ChangeNotifier {
     await prefs.setString('server_base_url', AppConfig.apiBaseUrl);
     errorMessage = null;
     notifyListeners();
+  }
+
+  Future<String> restartServer({String? targetUrl}) async {
+    final target = targetUrl != null && targetUrl.trim().isNotEmpty
+        ? AppConfig.normalizeBaseUrl(targetUrl)
+        : _api.baseUrl;
+    if (session != null) {
+      await _teardownCurrent();
+      session = null;
+      isPlaying = false;
+      isBuffering = false;
+      phase = ReaderPhase.input;
+      notifyListeners();
+    }
+    final res = await _api.restartServer(overrideBaseUrl: target);
+    final mode = res['mode'] as String? ?? 'soft';
+    final cleared = (res['clearedSessions'] as num?)?.toInt() ?? 0;
+    if (mode == 'process') {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      final online = await _api.waitForHealth(overrideBaseUrl: target);
+      return online
+          ? 'Server restarted and back online! (cleared $cleared session(s))'
+          : 'Restart signal sent; server is taking longer to come back.';
+    }
+    return 'Server reset complete (cleared $cleared active session(s)).';
   }
 
   // --- document model ---
@@ -120,8 +159,11 @@ class ReaderController extends ChangeNotifier {
   // ------------------------------------------------------------------ init
 
   Future<void> init() async {
+    showEstimatedReadTime = _store.showEstimatedReadTime;
+    showBrowserBar = _store.showBrowserBar;
     _positionSub = _audio.positionStream.listen((_) => _onAudioTick());
     _stateSub = _audio.processingStateStream.listen(_onProcessingState);
+    notifyListeners();
   }
 
   Future<SavedSession?> loadSavedSession() => _store.load();

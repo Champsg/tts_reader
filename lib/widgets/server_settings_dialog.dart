@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../controllers/reader_controller.dart';
+import '../services/api_client.dart';
 
 Future<void> showServerSettingsDialog(BuildContext context) async {
   final controller = context.read<ReaderController>();
@@ -33,20 +35,18 @@ class _ServerSettingsDialogContent extends StatefulWidget {
 
 class _ServerSettingsDialogContentState extends State<_ServerSettingsDialogContent> {
   bool _isTesting = false;
+  bool _isRestarting = false;
   String? _testResult;
   bool _testSuccess = false;
 
-  Future<void> _testConnection() async {
-    final rawUrl = widget.urlController.text.trim();
-    if (rawUrl.isEmpty) return;
+  String? _normalizedInputUrl() {
+    final raw = widget.urlController.text.trim();
+    return raw.isEmpty ? null : AppConfig.normalizeBaseUrl(raw);
+  }
 
-    var formatted = rawUrl;
-    if (formatted.endsWith('/')) {
-      formatted = formatted.substring(0, formatted.length - 1);
-    }
-    if (!formatted.startsWith('http://') && !formatted.startsWith('https://')) {
-      formatted = 'http://$formatted';
-    }
+  Future<void> _testConnection() async {
+    final formatted = _normalizedInputUrl();
+    if (formatted == null) return;
 
     setState(() {
       _isTesting = true;
@@ -86,6 +86,55 @@ class _ServerSettingsDialogContentState extends State<_ServerSettingsDialogConte
     }
   }
 
+  Future<void> _restartServer() async {
+    final formatted = _normalizedInputUrl();
+    if (formatted == null) return;
+
+    setState(() {
+      _isRestarting = true;
+      _testResult = null;
+    });
+
+    try {
+      final message = await widget.controller.restartServer(targetUrl: formatted);
+      if (mounted) {
+        setState(() {
+          _testSuccess = true;
+          _testResult = message;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _testSuccess = false;
+          _testResult = e.statusCode == 404
+              ? 'Restart endpoint not found on this running server yet — restart run_backend.bat once to enable it.'
+              : e.message;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _testSuccess = false;
+          _testResult = 'Server restart request timed out.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _testSuccess = false;
+          _testResult = 'Could not restart server: ${e.toString().split(':').last.trim()}';
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRestarting = false;
+        });
+      }
+    }
+  }
+
   Future<void> _save() async {
     final rawUrl = widget.urlController.text.trim();
     if (rawUrl.isEmpty) return;
@@ -115,9 +164,9 @@ class _ServerSettingsDialogContentState extends State<_ServerSettingsDialogConte
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
         children: const [
-          Icon(Icons.dns_rounded, color: Color(0xFF818CF8), size: 22),
+          Icon(Icons.settings_rounded, color: Color(0xFF818CF8), size: 22),
           SizedBox(width: 10),
-          Text('TTS Server Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          Text('Wtr Read Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         ],
       ),
       content: SingleChildScrollView(
@@ -197,22 +246,86 @@ class _ServerSettingsDialogContentState extends State<_ServerSettingsDialogConte
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: _isTesting ? null : _testConnection,
-              icon: _isTesting
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF818CF8)),
-                    )
-                  : const Icon(Icons.wifi_tethering_rounded, size: 16),
-              label: Text(_isTesting ? 'Testing Connection...' : 'Test Connection'),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF4F46E5)),
-                foregroundColor: const Color(0xFF818CF8),
-                padding: const EdgeInsets.symmetric(vertical: 10),
+            const SizedBox(height: 16),
+            const Divider(color: Color(0xFF1E293B), height: 1),
+            const SizedBox(height: 8),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Estimated Time to Read',
+                style: TextStyle(color: Color(0xFFF8FAFC), fontSize: 14, fontWeight: FontWeight.w500),
               ),
+              subtitle: const Text(
+                'Show estimated reading duration in Reader Studio',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+              ),
+              value: widget.controller.showEstimatedReadTime,
+              activeThumbColor: const Color(0xFF818CF8),
+              activeTrackColor: const Color(0xFF312E81),
+              onChanged: (val) async {
+                await widget.controller.setShowEstimatedReadTime(val);
+                if (mounted) setState(() {});
+              },
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Show Browser URL Bar',
+                style: TextStyle(color: Color(0xFFF8FAFC), fontSize: 14, fontWeight: FontWeight.w500),
+              ),
+              subtitle: const Text(
+                'Show or hide the top bar in WTR Browser',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+              ),
+              value: widget.controller.showBrowserBar,
+              activeThumbColor: const Color(0xFF818CF8),
+              activeTrackColor: const Color(0xFF312E81),
+              onChanged: (val) async {
+                await widget.controller.setShowBrowserBar(val);
+                if (mounted) setState(() {});
+              },
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: (_isTesting || _isRestarting) ? null : _testConnection,
+                    icon: _isTesting
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF818CF8)),
+                          )
+                        : const Icon(Icons.wifi_tethering_rounded, size: 16),
+                    label: Text(_isTesting ? 'Testing...' : 'Test'),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFF4F46E5)),
+                      foregroundColor: const Color(0xFF818CF8),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: (_isTesting || _isRestarting) ? null : _restartServer,
+                    icon: _isRestarting
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFF59E0B)),
+                          )
+                        : const Icon(Icons.restart_alt_rounded, size: 16),
+                    label: Text(_isRestarting ? 'Restarting...' : 'Restart Server'),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFB45309)),
+                      foregroundColor: const Color(0xFFFBBF24),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                    ),
+                  ),
+                ),
+              ],
             ),
             if (_testResult != null) ...[
               const SizedBox(height: 10),
